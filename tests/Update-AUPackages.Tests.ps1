@@ -2,10 +2,12 @@ remove-module Chocolatey-AU -ea ignore
 import-module $PSScriptRoot\..\Chocolatey-AU\Chocolatey-AU.psm1 # Tests require the private functions exported
 
 Describe 'Update-AUPackages' -Tag updateall {
-    $saved_pwd = $pwd
+    BeforeAll {
+        $saved_pwd = $pwd
+        $pkg_no = 3
+    }
 
     function global:nuspec_file() { [xml](Get-Content $PSScriptRoot/test_package/test_package.nuspec) }
-    $pkg_no = 3
 
     BeforeEach {
         $global:au_Root      = "TestDrive:\packages"
@@ -72,7 +74,7 @@ Describe 'Update-AUPackages' -Tag updateall {
             #$res = updateall -NoPlugins:$false -Options $Options 6> $null
 
             #sleep 5
-            #(ls $Env:APPDATA\Papercut\*).Count | Should Be 1
+            #(ls $Env:APPDATA\Papercut\*).Count | Should -Be 1
         #}
 
 
@@ -83,8 +85,8 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             $res = updateall -Options $Options -NoPlugins:$false 6>$null
 
-            $res[0].Ignored | Should Be $true
-            $res[0].IgnoreMessage | Should Be 'test ignore'
+            $res[0].Ignored | Should -Be $true
+            $res[0].IgnoreMessage | Should -Be 'test ignore'
         }
 
         It 'should repeat and ignore on specific error' {
@@ -98,10 +100,10 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             $res = updateall -Options $Options -NoPlugins:$false 6>$null
 
-            $res[0].Ignored | Should Be $true
-            $res[0].IgnoreMessage | Should BeLike 'AU ignored on*test ignore'
+            $res[0].Ignored | Should -Be $true
+            $res[0].IgnoreMessage | Should -BeLike 'AU ignored on*test ignore'
 
-            (Get-Content $TestDrive\tmp_test).Count | Should be 3
+            (Get-Content $TestDrive\tmp_test).Count | Should -be 3
         }
 
         It 'should execute text Report plugin' {
@@ -134,8 +136,8 @@ Describe 'Update-AUPackages' -Tag updateall {
                 $pattern += '\bremote version: 1\.2\.3\b[\S\s]*'
                 $pattern += '\bNo new version found\b[\S\s]*'
             }
-            $Options.Report.Path | Should Exist
-            $Options.Report.Path | Should FileContentMatchMultiline $pattern
+            $Options.Report.Path | Should -Exist
+            $Options.Report.Path | Should -FileContentMatchMultiline $pattern
         }
 
         It 'should execute markdown Report plugin' {
@@ -169,8 +171,8 @@ Describe 'Update-AUPackages' -Tag updateall {
                 $pattern += '\bremote version: 1\.2\.3\b[\S\s]*'
                 $pattern += '\bNo new version found\b[\S\s]*'
             }
-            $Options.Report.Path | Should Exist
-            $Options.Report.Path | Should FileContentMatchMultiline $pattern
+            $Options.Report.Path | Should -Exist
+            $Options.Report.Path | Should -FileContentMatchMultiline $pattern
         }
 
         It 'should execute RunInfo plugin' {
@@ -185,10 +187,10 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             $res = updateall -NoPlugins:$false -Options $Options  6> $null
 
-            Test-Path $Options.RunInfo.Path | Should Be $true
+            Test-Path $Options.RunInfo.Path | Should -Be $true
             $info = Import-Clixml $Options.RunInfo.Path
-            $info.plugin_results.RunInfo -match 'Test.MyPassword' | Should Be $true
-            $info.Options.Test.MyPassword | Should Be '*****' 
+            $info.plugin_results.RunInfo -match 'Test.MyPassword' | Should -Be $true
+            $info.Options.Test.MyPassword | Should -Be '*****' 
         }
 
         It 'should not execute GitReleases plugin when there are no updates' {
@@ -202,7 +204,7 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             updateall -NoPlugins:$false -Options $Options 6> $null
 
-            Assert-MockCalled -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 0 -Scope It
+            Should -Invoke -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 0 -Scope It
         }
 
         # Skipping this test as it currently fails for unknown reasons
@@ -231,7 +233,7 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             updateall -NoPlugins:$false -Options $Options 6> $null
 
-            Assert-MockCalled -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 3 -Scope It
+            Should -Invoke -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 3 -Scope It
         }
 
         # Skipping this test as it currently fails for unknown reasons
@@ -251,8 +253,8 @@ Describe 'Update-AUPackages' -Tag updateall {
 
             updateall -NoPlugins:$false -Options $Options 6> $null
 
-            Assert-MockCalled -ModuleName Chocolatey-AU Get-Date -Exactly 1 -Scope It
-            Assert-MockCalled -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 2 -Scope It
+            Should -Invoke -ModuleName Chocolatey-AU Get-Date -Exactly 1 -Scope It
+            Should -Invoke -ModuleName Chocolatey-AU Invoke-RestMethod -Exactly 2 -Scope It
         }
     }
 
@@ -266,8 +268,8 @@ Describe 'Update-AUPackages' -Tag updateall {
         $content | Set-Content $global:au_Root\test_package_1\update.ps1
 
         $res = updateall -Options $Options 6> $null
-        $res.Count | Should Be $pkg_no
-        $res[0].Updated | Should Be $true
+        $res.Count | Should -Be $pkg_no
+        $res[0].Updated | Should -Be $true
     }
 
     It 'should limit update time' {
@@ -277,7 +279,7 @@ Describe 'Update-AUPackages' -Tag updateall {
         $Options.UpdateTimeout = 5
 
         $res = updateall -Options $Options 3>$null 6> $null
-        $res[0].Error -eq "Job terminated due to the 5s UpdateTimeout" | Should Be $true
+        $res[0].Error -eq "Job terminated due to the 5s UpdateTimeout" | Should -Be $true
     }
 
     It 'should update all packages when forced' {
@@ -285,21 +287,23 @@ Describe 'Update-AUPackages' -Tag updateall {
 
         $res = updateall -Options $Options 6> $null
 
-        lsau | Measure-Object | ForEach-Object Count | Should Be $pkg_no
-        $res.Count | Should Be $pkg_no
-        ($res.Result -match 'update is forced').Count | Should Be $pkg_no
-        ($res | Where-Object Updated).Count | Should Be $pkg_no
+        lsau | Measure-Object | ForEach-Object Count | Should -Be $pkg_no
+        $res.Count | Should -Be $pkg_no
+        ($res.Result -match 'update is forced').Count | Should -Be $pkg_no
+        ($res | Where-Object Updated).Count | Should -Be $pkg_no
     }
 
     It 'should update no packages when none is newer' {
         $res = updateall 6> $null
 
-        lsau | Measure-Object | ForEach-Object Count | Should Be $pkg_no
-        $res.Count | Should Be $pkg_no
-        ($res.Result -match 'No new version found').Count | Should Be $pkg_no
-        ($res | Where-Object Updated).Count | Should Be 0
+        lsau | Measure-Object | ForEach-Object Count | Should -Be $pkg_no
+        $res.Count | Should -Be $pkg_no
+        ($res.Result -match 'No new version found').Count | Should -Be $pkg_no
+        ($res | Where-Object Updated).Count | Should -Be 0
     }
 
-    $saved_pwd = $pwd
+    AfterAll {
+        Set-Location $saved_pwd
+    }
 }
 

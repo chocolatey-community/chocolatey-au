@@ -15,18 +15,18 @@ Describe 'Get-Version' -Tag getversion {
             $expected = "$expectedVersion-$expectedPrerelease+$expectedBuildMetadata"
             $res = ConvertTo-AUVersion $expected
 
-            $res | Should Not BeNullOrEmpty
-            $res.Version | Should Be ([version] $expectedVersion)
-            $res.Prerelease | Should BeExactly $expectedPrerelease
-            $res.BuildMetadata | Should BeExactly $expectedBuildMetadata
-            $res.ToString() | Should BeExactly $expected
-            $res.ToString(2) | Should BeExactly $expectedVersionStart
-            $res.ToString(-1) | Should BeExactly $expectedVersion
+            $res | Should -Not -BeNullOrEmpty
+            $res.Version | Should -Be ([version] $expectedVersion)
+            $res.Prerelease | Should -BeExactly $expectedPrerelease
+            $res.BuildMetadata | Should -BeExactly $expectedBuildMetadata
+            $res.ToString() | Should -BeExactly $expected
+            $res.ToString(2) | Should -BeExactly $expectedVersionStart
+            $res.ToString(-1) | Should -BeExactly $expectedVersion
         }
 
         It 'should not convert a non-strict version' {
-            { ConvertTo-AUVersion '1.2.3.4a' } | Should Throw
-            { ConvertTo-AUVersion 'v1.2.3.4-beta.1+xyz.001' } | Should Throw
+            { ConvertTo-AUVersion '1.2.3.4a' } | Should -Throw
+            { ConvertTo-AUVersion 'v1.2.3.4-beta.1+xyz.001' } | Should -Throw
         }
 
         It 'should parse a non strict version' {
@@ -39,10 +39,10 @@ Describe 'Get-Version' -Tag getversion {
             #$expectedBuildMetadata = 'xyz.001'
             $res = Get-Version "v$expectedVersion$expectedPrerelease+$expectedBuildMetadata"
 
-            $res | Should Not BeNullOrEmpty
-            $res.Version | Should Be ([version] $expectedVersion)
-            $res.Prerelease | Should BeExactly $expectedPrerelease
-            $res.BuildMetadata | Should BeExactly $expectedBuildMetadata
+            $res | Should -Not -BeNullOrEmpty
+            $res.Version | Should -Be ([version] $expectedVersion)
+            $res.Prerelease | Should -BeExactly $expectedPrerelease
+            $res.BuildMetadata | Should -BeExactly $expectedBuildMetadata
         }
 
         $testCases = @(
@@ -82,11 +82,11 @@ Describe 'Get-Version' -Tag getversion {
             $VersionA = ConvertTo-AUVersion $A
             $VersionB = ConvertTo-AUVersion $B
             if ($ExpectedResult -gt 0 ) {
-                $VersionA | Should BeGreaterThan $VersionB
+                $VersionA | Should -BeGreaterThan $VersionB
             } elseif ($ExpectedResult -lt 0 ) {
-                $VersionA | Should BeLessThan $VersionB
+                $VersionA | Should -BeLessThan $VersionB
             } else {
-                $VersionA | Should Be $VersionB
+                $VersionA | Should -Be $VersionB
             }
         }
 
@@ -102,7 +102,7 @@ Describe 'Get-Version' -Tag getversion {
 
         It 'converts from any type of values' -TestCases $testCases { param($Value)
             $version = [AUVersion] $Value
-            $version | Should Not BeNullOrEmpty
+            $version | Should -Not -BeNullOrEmpty
         }
 
         $testCases = @(
@@ -112,7 +112,7 @@ Describe 'Get-Version' -Tag getversion {
             )
 
         It 'does not convert semver v2' -TestCases $testCases { param($Value, $ExpectedResult)
-            { [AUVersion] $Value } | Should Throw 'Invalid version'
+            { [AUVersion] $Value } | Should -Throw '*Invalid version*'
         }
 
         $testCases = @(
@@ -138,7 +138,7 @@ Describe 'Get-Version' -Tag getversion {
 
         It 'should parse any non strict version' -TestCases $testCases { param($Value, $Delimiter, $ExpectedResult)
             $version = Get-Version $Value -Delimiter $Delimiter
-            $version | Should Be ([AUVersion] $ExpectedResult)
+            $version | Should -Be ([AUVersion] $ExpectedResult)
         }
     }
 }
