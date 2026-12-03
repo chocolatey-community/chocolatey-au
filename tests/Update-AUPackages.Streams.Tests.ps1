@@ -2,11 +2,13 @@ remove-module Chocolatey-AU -ea ignore
 import-module $PSScriptRoot\..\Chocolatey-AU\Chocolatey-AU.psm1 # Tests require the private functions exported
 
 Describe 'Update-AUPackages using streams' -Tag updateallstreams {
-    $saved_pwd = $pwd
+    BeforeAll {
+        $saved_pwd = $pwd
+        $pkg_no = 2
+        $streams_no = $pkg_no * 3
+    }
 
     function global:nuspec_file() { [xml](Get-Content $PSScriptRoot/test_package_with_streams/test_package_with_streams.nuspec) }
-    $pkg_no = 2
-    $streams_no = $pkg_no * 3
 
     BeforeEach {
         $global:au_Root      = "TestDrive:\packages"
@@ -39,8 +41,8 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
 
             $res = updateall -Options $Options -NoPlugins:$false 6>$null
 
-            $res[0].Ignored | Should Be $true
-            $res[0].IgnoreMessage | Should Be 'test ignore'
+            $res[0].Ignored | Should -Be $true
+            $res[0].IgnoreMessage | Should -Be 'test ignore'
         }
 
         It 'should execute text Report plugin' {
@@ -88,8 +90,8 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
             $pattern += '\bnuspec version: 1\.4-beta1\b[\S\s]*'
             $pattern += '\bremote version: 1\.4-beta1\b[\S\s]*'
             $pattern += '\bNo new version found\b[\S\s]*'
-            $Options.Report.Path | Should Exist
-            $Options.Report.Path | Should FileContentMatchMultiline $pattern
+            $Options.Report.Path | Should -Exist
+            $Options.Report.Path | Should -FileContentMatchMultiline $pattern
         }
 
         It 'should execute markdown Report plugin' {
@@ -138,8 +140,8 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
             $pattern += '\bnuspec version: 1\.4-beta1\b[\S\s]*'
             $pattern += '\bremote version: 1\.4-beta1\b[\S\s]*'
             $pattern += '\bNo new version found\b[\S\s]*'
-            $Options.Report.Path | Should Exist
-            $Options.Report.Path | Should FileContentMatchMultiline $pattern
+            $Options.Report.Path | Should -Exist
+            $Options.Report.Path | Should -FileContentMatchMultiline $pattern
         }
 
         # Skip this test. For whatever reason, it started failing on Team City.
@@ -169,7 +171,7 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
 
             updateall -NoPlugins:$false -Options $Options 6> $null
 
-            Assert-MockCalled Invoke-RestMethod -Exactly 6 -ModuleName Chocolatey-AU
+            Should -Invoke Invoke-RestMethod -Exactly 6 -ModuleName Chocolatey-AU
         }
     }
 
@@ -183,8 +185,8 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
         $content | Set-Content $global:au_Root\test_package_with_streams_1\update.ps1
 
         $res = updateall -Options $Options 6> $null
-        $res.Count | Should Be $pkg_no
-        $res[0].Updated | Should Be $true
+        $res.Count | Should -Be $pkg_no
+        $res[0].Updated | Should -Be $true
     }
 
     It 'should limit update time' {
@@ -194,7 +196,7 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
         $Options.UpdateTimeout = 5
 
         $res = updateall -Options $Options 3>$null 6> $null
-        $res[0].Error -eq "Job terminated due to the 5s UpdateTimeout" | Should Be $true
+        $res[0].Error -eq "Job terminated due to the 5s UpdateTimeout" | Should -Be $true
     }
 
     It 'should update all packages when forced' {
@@ -202,21 +204,23 @@ Describe 'Update-AUPackages using streams' -Tag updateallstreams {
 
         $res = updateall -Options $Options 6> $null
 
-        lsau | Measure-Object | ForEach-Object Count | Should Be $pkg_no
-        $res.Count | Should Be $pkg_no
-        ($res.Result -match 'update is forced').Count | Should Be $pkg_no
-        ($res | Where-Object Updated).Count | Should Be $pkg_no
+        lsau | Measure-Object | ForEach-Object Count | Should -Be $pkg_no
+        $res.Count | Should -Be $pkg_no
+        ($res.Result -match 'update is forced').Count | Should -Be $pkg_no
+        ($res | Where-Object Updated).Count | Should -Be $pkg_no
     }
 
     It 'should update no packages when none is newer' {
         $res = updateall 6> $null
 
-        lsau | Measure-Object | ForEach-Object Count | Should Be $pkg_no
-        $res.Count | Should Be $pkg_no
-        ($res.Result -match 'No new version found').Count | Should Be $streams_no
-        ($res | Where-Object Updated).Count | Should Be 0
+        lsau | Measure-Object | ForEach-Object Count | Should -Be $pkg_no
+        $res.Count | Should -Be $pkg_no
+        ($res.Result -match 'No new version found').Count | Should -Be $streams_no
+        ($res | Where-Object Updated).Count | Should -Be 0
     }
 
-    $saved_pwd = $pwd
+    AfterAll {
+        Set-Location $saved_pwd
+    }
 }
 

@@ -149,9 +149,9 @@ task BootstrapPSGet {
 
 # Synopsis: ensure Pester is installed
 task InstallPester BootstrapPSGet, {
-    if (-not (Get-InstalledModule Pester -MaximumVersion 4.99 -ErrorAction SilentlyContinue)) {
+    if (-not (Get-InstalledModule Pester -MinimumVersion 6.0.0 -ErrorAction SilentlyContinue)) {
         Write-Host "Installing Pester"
-        Install-Module Pester -MaximumVersion 4.99 -SkipPublisherCheck -Force -Scope CurrentUser -ErrorAction Stop -Verbose:$false
+        Install-Module Pester -MinimumVersion 6.0.0 -SkipPublisherCheck -Force -Scope CurrentUser -ErrorAction Stop -Verbose:$false
     }
 }
 
@@ -305,12 +305,23 @@ task CIBuild Build, {
 
 # Synopsis: run Pester tests
 task Test InstallPester, Build, {
-    Import-Module Pester -MaximumVersion 4.99
+    Import-Module Pester -MinimumVersion 6.0.0
 
     Copy-Item -Path "$script:SourceFolder/../Tests" -Destination "$OutputDirectory/Tests" -Recurse
-    $results = Invoke-Pester (Resolve-Path "$OutputDirectory/Tests") -OutputFile "$OutputDirectory/test.results.xml" -OutputFormat NUnitXml -PassThru
 
-    assert ($results.FailedCount -eq 0) "Pester test failures found, see above or the '$OutputDirectory/test.results.xml' result file for details"
+    # Pester 6 removed -OutputFile and -OutputFormat. The same run is described by a configuration
+    # object.
+    $configuration = New-PesterConfiguration
+    $configuration.Run.Path = (Resolve-Path "$OutputDirectory/Tests")
+    $configuration.Run.PassThru = $true
+    $configuration.TestResult.Enabled = $true
+    $configuration.TestResult.OutputFormat = 'NUnitXml'
+    $configuration.TestResult.OutputPath = "$OutputDirectory/test.results.xml"
+    $results = Invoke-Pester -Configuration $configuration
+
+    # Result covers failed tests, failed blocks and failed containers. FailedCount counts failed
+    # tests only, so a test file that fails to load, or a throw in setup or teardown, left it at 0.
+    assert ($results.Result -eq 'Passed') "Pester test failures found ($($results.Result)), see above or the '$OutputDirectory/test.results.xml' result file for details"
 }
 
 # Synopsis: sign PowerShell scripts
