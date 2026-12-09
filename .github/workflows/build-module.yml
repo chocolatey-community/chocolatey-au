@@ -3,6 +3,10 @@ name: Chocolatey-AU Builds
 on:
   # Trigger on pushes and on pull requests
   push:
+    branches:
+      - main
+      - master
+      - develop
   pull_request:
 
   # Allows you to run this workflow manually from the Actions tab
@@ -11,15 +15,15 @@ on:
 jobs:
   # Build on Windows
   windows-build:
-    runs-on: windows-2019
+    runs-on: windows-2022
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
     - name: Build Chocolatey-AU module
       run: .\build.ps1 -Task CI -Verbose -ErrorAction Stop
     - name: Upload Windows build results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       # Always upload build results
       if: ${{ always() }}
       with:
