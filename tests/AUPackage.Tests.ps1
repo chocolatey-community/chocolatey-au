@@ -4,11 +4,11 @@ import-module $PSScriptRoot\..\Chocolatey-AU\Chocolatey-AU.psm1 # Tests require 
 Describe 'AUPackage' -Tag aupackage {
     InModuleScope Chocolatey-AU {
         It 'throws an error when intanciating without a path' {
-            { [AUPackage]::new('') } | Should Throw 'empty'
+            { [AUPackage]::new('') } | Should -Throw '*empty*'
         }
 
         It 'throws an error when intanciating without a hashtable' {
-            { [AUPackage]::new([hashtable] $null) } | Should Throw 'empty'
+            { [AUPackage]::new([hashtable] $null) } | Should -Throw '*empty*'
         }
 
         It 'can serialize and deserialize' {
@@ -47,10 +47,10 @@ Describe 'AUPackage' -Tag aupackage {
             $actual = $package.Serialize()
 
             $expected.Keys | Where-Object { $_ -ne 'Streams' } | ForEach-Object {
-                $actual.$_ | Should Be $expected.$_
+                $actual.$_ | Should -Be $expected.$_
             }
             $expected.Streams.psobject.Properties | ForEach-Object {
-                $actual.Streams.$_ | Should Be $expected.Streams.$_
+                $actual.Streams.$_ | Should -Be $expected.Streams.$_
             }
         }
     }

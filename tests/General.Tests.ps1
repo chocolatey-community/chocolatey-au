@@ -2,7 +2,9 @@ remove-module Chocolatey-AU -ea ignore
 import-module $PSScriptRoot\..\Chocolatey-AU\Chocolatey-AU.psm1 # Tests require the private functions exported
 
 Describe 'General' {
-    $saved_pwd = $pwd
+    BeforeAll {
+        $saved_pwd = $pwd
+    }
 
     BeforeEach {
         Set-Location $TestDrive
@@ -18,9 +20,11 @@ Describe 'General' {
         $global:au_root = Split-Path $path
         $res = lsau
 
-        $res | Should Not BeNullOrEmpty
-        $res[0].Name | Should Be 'test_package2'
+        $res | Should -Not -BeNullOrEmpty
+        $res[0].Name | Should -Be 'test_package2'
     }
 
-    Set-Location $saved_pwd
+    AfterAll {
+        Set-Location $saved_pwd
+    }
 }

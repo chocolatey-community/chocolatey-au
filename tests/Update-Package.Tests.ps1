@@ -2,7 +2,9 @@ remove-module Chocolatey-AU -ea ignore
 import-module $PSScriptRoot\..\Chocolatey-AU\Chocolatey-AU.psm1 # Tests require the private functions exported -force
 
 Describe 'Update-Package' -Tag update {
-    $saved_pwd = $pwd
+    BeforeAll {
+        $saved_pwd = $pwd
+    }
 
     function global:get_latest($Version='1.3', $URL='test') {
         "function global:au_GetLatest { @{Version = '$Version'; URL = '$URL'} }" | Invoke-Expression
@@ -44,8 +46,8 @@ Describe 'Update-Package' -Tag update {
                 '','', $readme | Out-File $TestDrive\test_package\README.md
                 $res = update
 
-                $res.Result -match 'Setting package description from README.md' | Should Be $true
-                (nuspec_file).package.metadata.description.InnerText.Trim() | Should Be $readme
+                $res.Result -match 'Setting package description from README.md' | Should -Be $true
+                (nuspec_file).package.metadata.description.InnerText.Trim() | Should -Be $readme
             }
 
             It 'does not set description from README.md with NoReadme parameter' {
@@ -53,8 +55,8 @@ Describe 'Update-Package' -Tag update {
                 '','', $readme | Out-File $TestDrive\test_package\README.md
                 $res = update -NoReadme
 
-                $res.Result -match 'Setting package description from README.md' | Should BeNullOrEmpty
-                (nuspec_file).package.metadata.description | Should Be 'This is a test package for Pester'
+                $res.Result -match 'Setting package description from README.md' | Should -BeNullOrEmpty
+                (nuspec_file).package.metadata.description | Should -Be 'This is a test package for Pester'
             }
 
             It 'can backup and restore using WhatIf' {
@@ -63,9 +65,9 @@ Describe 'Update-Package' -Tag update {
                 $global:au_WhatIf = $true
                 $res = update -ChecksumFor 32 6> $null
 
-                $res.Updated  | Should Be $true
-                $res.RemoteVersion | Should Be '1.0'
-                (nuspec_file).package.metadata.version | Should Be 1.2.3
+                $res.Updated  | Should -Be $true
+                $res.RemoteVersion | Should -Be '1.0'
+                (nuspec_file).package.metadata.version | Should -Be 1.2.3
             }
 
             It 'can let user override the version' {
@@ -74,8 +76,8 @@ Describe 'Update-Package' -Tag update {
 
                 $res = update -ChecksumFor 32 6> $null
 
-                $res.Updated  | Should Be $true
-                $res.RemoteVersion | Should Be '1.0'
+                $res.Updated  | Should -Be $true
+                $res.RemoteVersion | Should -Be '1.0'
             }
 
             It 'automatically verifies the checksum' {
@@ -87,25 +89,25 @@ Describe 'Update-Package' -Tag update {
                 }
 
                 $res = update -ChecksumFor 32 6> $null
-                $res.Result -match 'hash checked for 32 bit version' | Should Be $true
+                $res.Result -match 'hash checked for 32 bit version' | Should -Be $true
             }
 
             It 'automatically calculates the checksum' {
                 update -ChecksumFor 32 6> $null
 
-                $global:Latest.Checksum32     | Should Not BeNullOrEmpty
-                $global:Latest.ChecksumType32 | Should Be 'sha256'
-                $global:Latest.Checksum64     | Should BeNullOrEmpty
-                $global:Latest.ChecksumType64 | Should BeNullOrEmpty
+                $global:Latest.Checksum32     | Should -Not -BeNullOrEmpty
+                $global:Latest.ChecksumType32 | Should -Be 'sha256'
+                $global:Latest.Checksum64     | Should -BeNullOrEmpty
+                $global:Latest.ChecksumType64 | Should -BeNullOrEmpty
             }
 
             It 'updates package when remote version is higher' {
                 $res = update
 
-                $res.Updated       | Should Be $true
-                $res.RemoteVersion | Should Be 1.3
-                $res.Result[-1]    | Should Be 'Package updated'
-                (nuspec_file).package.metadata.version | Should Be 1.3
+                $res.Updated       | Should -Be $true
+                $res.RemoteVersion | Should -Be 1.3
+                $res.Result[-1]    | Should -Be 'Package updated'
+                (nuspec_file).package.metadata.version | Should -Be 1.3
             }
 
             It "does not update the package when remote version is not higher" {
@@ -113,10 +115,10 @@ Describe 'Update-Package' -Tag update {
 
                 $res = update
 
-                $res.Updated       | Should Be $false
-                $res.RemoteVersion | Should Be 1.2.3
-                $res.Result[-1]    | Should Be 'No new version found'
-                (nuspec_file).package.metadata.version | Should Be 1.2.3
+                $res.Updated       | Should -Be $false
+                $res.RemoteVersion | Should -Be 1.2.3
+                $res.Result[-1]    | Should -Be 'No new version found'
+                (nuspec_file).package.metadata.version | Should -Be 1.2.3
             }
 
             It "updates the package when forced using choco fix notation" {
@@ -125,18 +127,18 @@ Describe 'Update-Package' -Tag update {
                 $res = update -Force:$true
 
                 $d = (get-date).ToString('yyyyMMdd')
-                $res.Updated    | Should Be $true
-                $res.Result[-1] | Should Be 'Package updated'
-                $res.Result -match 'No new version found, but update is forced' | Should Not BeNullOrEmpty
-                (nuspec_file).package.metadata.version | Should Be "1.2.3.$d"
+                $res.Updated    | Should -Be $true
+                $res.Result[-1] | Should -Be 'Package updated'
+                $res.Result -match 'No new version found, but update is forced' | Should -Not -BeNullOrEmpty
+                (nuspec_file).package.metadata.version | Should -Be "1.2.3.$d"
             }
 
             It "does not use choco fix notation if the package remote version is higher" {
                 $res = update -Force:$true
 
-                $res.Updated | Should Be $true
-                $res.RemoteVersion | Should Be 1.3
-                (nuspec_file).package.metadata.version | Should Be 1.3
+                $res.Updated | Should -Be $true
+                $res.RemoteVersion | Should -Be 1.3
+                (nuspec_file).package.metadata.version | Should -Be 1.3
             }
 
             It "searches and replaces given file lines when updating" {
@@ -154,9 +156,9 @@ Describe 'Update-Package' -Tag update {
                 update
 
                 $nu = (nuspec_file).package.metadata
-                $nu.releaseNotes | Should Be 'test'
-                $nu.id           | Should Be 'test'
-                $nu.version      | Should Be 1.3
+                $nu.releaseNotes | Should -Be 'test'
+                $nu.id           | Should -Be 'test'
+                $nu.version      | Should -Be 1.3
             }
         }
 
@@ -164,36 +166,40 @@ Describe 'Update-Package' -Tag update {
             It 'verifies semantic version' {
                 get_latest -Version 1.0.1-alpha
                 $res = update
-                $res.Updated | Should Be $false
+                $res.Updated | Should -Be $false
 
                 get_latest 1.2.3-alpha
                 $res = update
-                $res.Updated | Should Be $false
+                $res.Updated | Should -Be $false
 
                 get_latest -Version 1.3-alpha
                 $res = update
-                $res.Updated | Should Be $true
+                $res.Updated | Should -Be $true
 
                 get_latest -Version 1.3-alpha.1
-                { update } | Should Throw "Invalid version"
+                { update } | Should -Throw "*Invalid version*"
 
                 get_latest -Version 1.3a
-                { update } | Should Throw "Invalid version"
+                { update } | Should -Throw "*Invalid version*"
             }
 
             It 'throws if latest URL is non existent' {
-                { update -NoCheckUrl:$false } | Should Throw "URL syntax is invalid"
+                { update -NoCheckUrl:$false } | Should -Throw "*URL syntax is invalid*"
             }
 
             It 'throws if latest URL ContentType is text/html' {
                 Mock request { @{ ContentType = 'text/html' } }
                 Mock is_url { $true }
-                { update -NoCheckUrl:$false } | Should Throw "Bad content type"
+                { update -NoCheckUrl:$false } | Should -Throw "*Bad content type*"
             }
 
             It 'quits if updated package version already exist in Chocolatey community feed' {
+                # Pester 4 scoped a mock declared in an It to the whole Context, so this test was
+                # silently using the `request` mock from the test above it. Pester 5 and newer scope
+                # it to the It that declares it, so this test needs its own.
+                Mock request { @{ ContentType = 'text/html' } }
                 $res = update -NoCheckChocoVersion:$false
-                $res.Result[-1] | Should Match "New version is available but it already exists in the Chocolatey community feed"
+                $res.Result[-1] | Should -Match "New version is available but it already exists in the Chocolatey community feed"
             }
 
             It 'throws if search string is not found in given file' {
@@ -203,7 +209,7 @@ Describe 'Update-Package' -Tag update {
                     }
                 }
 
-                { update } | Should Throw "Search pattern not found: 'not existing'"
+                { update } | Should -Throw "*Search pattern not found: 'not existing'*"
             }
         }
 
@@ -215,7 +221,7 @@ Describe 'Update-Package' -Tag update {
                 $global:au_Force = $true
                 $filter_msg = "Parameter Force set from global variable au_Force: $au_Force"
                 update -Verbose
-                Assert-MockCalled Write-Verbose -ParameterFilter { $Message -eq $filter_msg }
+                Should -Invoke Write-Verbose -ParameterFilter { $Message -eq $filter_msg }
 
             }
 
@@ -223,14 +229,14 @@ Describe 'Update-Package' -Tag update {
                 $global:au_Force = $true
                 $filter_msg = "Parameter Force set from global variable au_Force: $au_Force"
                 update -Verbose -Force:$false
-                Assert-MockCalled Write-Verbose -ParameterFilter { $Message -ne $filter_msg }
+                Should -Invoke Write-Verbose -ParameterFilter { $Message -ne $filter_msg }
             }
 
             It 'sets Timeout parameter from global variable au_Timeout if it is not bound' {
                 $global:au_Timeout = 50
                 $filter_msg = "Parameter Timeout set from global variable au_Timeout: $au_Timeout"
                 update -Verbose
-                Assert-MockCalled Write-Verbose -ParameterFilter { $Message -eq $filter_msg }
+                Should -Invoke Write-Verbose -ParameterFilter { $Message -eq $filter_msg }
             }
 
         }
@@ -238,13 +244,13 @@ Describe 'Update-Package' -Tag update {
         Context 'Nuspec file' {
 
             It 'loads a nuspec file from the package directory' {
-                { update } | Should Not Throw 'No nuspec file'
-                $global:Latest.NuspecVersion | Should Be 1.2.3
+                { update } | Should -Not -Throw '*No nuspec file*'
+                $global:Latest.NuspecVersion | Should -Be 1.2.3
             }
 
             It "throws if it can't find the nuspec file in the current directory" {
                 Set-Location $TestDrive
-                { update } | Should Throw 'No nuspec file'
+                { update } | Should -Throw '*No nuspec file*'
             }
 
             It "uses version 0.0 on invalid nuspec version" {
@@ -254,7 +260,7 @@ Describe 'Update-Package' -Tag update {
 
                 update *> $null
 
-                $global:Latest.NuspecVersion | Should Be '0.0'
+                $global:Latest.NuspecVersion | Should -Be '0.0'
             }
         }
 
@@ -262,26 +268,26 @@ Describe 'Update-Package' -Tag update {
 
             It 'throws if au_GetLatest is not defined' {
                 Remove-Item Function:/au_GetLatest
-                { update } | Should Throw "'au_GetLatest' is not recognized"
+                { update } | Should -Throw "*'au_GetLatest' is not recognized*"
             }
 
             It "throws if au_GetLatest doesn't return HashTable" {
                 $return_value = @(1)
                 function global:au_GetLatest { $return_value }
-                { update } | Should Throw "doesn't return a HashTable"
+                { update } | Should -Throw "*doesn't return a HashTable*"
                 $return_value = @()
-                { update } | Should Throw "returned nothing"
+                { update } | Should -Throw "*returned nothing*"
             }
 
             It "rethrows if au_GetLatest throws" {
                 function global:au_GetLatest { throw 'test' }
-                { update } | Should Throw "test"
+                { update } | Should -Throw "*test*"
             }
 
             It 'checks values in $Latest when entering au_GetLatest' {
                 function global:au_GetLatest {
-                    $Latest.Count       | Should Be 1
-                    $Latest.PackageName | Should Be 'test_package'
+                    $Latest.Count       | Should -Be 1
+                    $Latest.PackageName | Should -Be 'test_package'
                     @{ Version = '1.2' }
                 }
                 update
@@ -290,25 +296,25 @@ Describe 'Update-Package' -Tag update {
             It 'supports returning "ignore"' {
                 function global:au_GetLatest { 'ignore' }
                 $res = update
-                $res | Should BeExactly 'ignore'
+                $res | Should -BeExactly 'ignore'
             }
 
             It 'supports returning custom values' {
                 function global:au_GetLatest { @{ Version = '1.2'; NewValue = 1 } }
                 update
-                $global:Latest.NewValue | Should Be 1
+                $global:Latest.NewValue | Should -Be 1
             }
 
             It 'supports adding values to $global:Latest' {
                 function global:au_GetLatest { $global:Latest += @{ NewValue = 1 }; @{ Version = '1.2' } }
                 update
-                $global:Latest.NewValue | Should Be 1
+                $global:Latest.NewValue | Should -Be 1
             }
 
             It 'supports adding values to $Latest' {
                 function global:au_GetLatest { $Latest.NewValue = 1; @{ Version = '1.2' } }
                 update
-                $global:Latest.NewValue | Should Be 1
+                $global:Latest.NewValue | Should -Be 1
             }
 
             $testCases = @(
@@ -320,13 +326,13 @@ Describe 'Update-Package' -Tag update {
 
             It 'supports various Version types' -TestCases $testCases { param($Version)
                 function global:au_GetLatest { @{ Version = $Version } }
-                { update } | Should Not Throw
+                { update } | Should -Not -Throw
             }
 
             It 'supports various Version types when forcing update' -TestCases $testCases { param($Version, $Type)
                 function global:au_GetLatest { @{ Version = $Version } }
-                function global:au_BeforeUpdate { $Latest.Version | Should BeOfType $Type }
-                { update -Force } | Should Not Throw
+                function global:au_BeforeUpdate { $Latest.Version | Should -BeOfType $Type }
+                { update -Force } | Should -Not -Throw
             }
         }
 
@@ -334,23 +340,25 @@ Describe 'Update-Package' -Tag update {
             It 'calls au_BeforeUpdate if package is updated' {
                 function au_BeforeUpdate { $global:Latest.test = 1 }
                 update
-                $global:Latest.test | Should Be 1
+                $global:Latest.test | Should -Be 1
             }
 
             It 'calls au_AfterUpdate if package is updated' {
                 function au_AfterUpdate { $global:Latest.test = 1 }
                 update
-                $global:Latest.test | Should Be 1
+                $global:Latest.test | Should -Be 1
             }
 
             It 'doesnt call au_BeforeUpdate if package is not updated' {
                 get_latest -Version 1.2.3
                 function au_BeforeUpdate { $global:Latest.test = 1 }
                 update
-                $global:Latest.test | Should BeNullOrEmpty
+                $global:Latest.test | Should -BeNullOrEmpty
             }
         }
     }
-    Set-Location $saved_pwd
+    AfterAll {
+        Set-Location $saved_pwd
+    }
 }
 
