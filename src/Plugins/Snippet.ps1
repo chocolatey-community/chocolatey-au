@@ -1,49 +1,25 @@
-# Author: dimqua <dimqua@lavabit.com>
-# Last Change: 11-Oct-2018.
-<#
-.SYNOPSIS
-    Upload update history report to Gitlab snippet.
-
-.DESCRIPTION
-    Plugin uploads update history report (created by Report plugin) to the snippet with the given id and filename. You can use gitlab.com instance (default) or self-hosted one.
-#>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Info', Justification = 'Uniform plugin invocation contract.')]
+[CmdletBinding()]
 param(
-    $Info,
-
-    # Snippet id
+    [Parameter(Mandatory)]
+    [object] $Info,
+    [Parameter(Mandatory)]
     [string] $Id,
-
-    # Gitlab API Token, create in User Settings -> Access Tokens -> Create personal access token
-    # Make sure token has 'api' scope.
+    [Parameter(Mandatory)]
     [string] $ApiToken,
-
-    # File paths to attach to snippet
+    [Parameter(Mandatory)]
     [string[]] $Path,
-
-    # Snippet file name
     [string] $FileName = 'Update-AUPackages.md',
-
-    # GitLab instance's (sub)domain name
     [string] $Domain = 'gitlab.com'
-
 )
 
-# Create snippet
-Get-ChildItem $Path | ForEach-Object {
-    $file_name = Split-Path $_ -Leaf
-    $content = Get-Content $_ -Raw
-    $snippet = '{"content": "' + $content + '"}'
-    }
-
-$params = @{
-    ContentType = 'application/json'
-    Method      = "PUT"
-    Uri         = "https://$Domain/api/v4/snippets/$Id"
-    Body        = ($snippet | ConvertTo-Json).replace('"{\"content\": \"','{"content": "').replace('\"}"','"') + ', "file_name": "' + $FileName + '"}'
-    Headers = @{ 'PRIVATE-TOKEN'=$ApiToken }
-    UseBasicParsing = $true
+$files = @(Get-ChildItem -Path $Path -File -ErrorAction Stop)
+if ($files.Count -ne 1) {
+    throw 'Snippet requires exactly one input file.'
 }
-
-# Request
-$res = Invoke-WebRequest @params
-"https://$Domain/snippets/$Id"
+$body = @{
+    files = @(@{ action = 'update'; file_path = $FileName; content = [IO.File]::ReadAllText($files[0].FullName) })
+}
+$uri = 'https://{0}/api/v4/snippets/{1}' -f $Domain, [uri]::EscapeDataString($Id)
+Invoke-AUJsonRequest -Uri $uri -Method Put -Headers @{ 'PRIVATE-TOKEN' = $ApiToken } -Body $body | Out-Null
+'https://{0}/-/snippets/{1}' -f $Domain, $Id

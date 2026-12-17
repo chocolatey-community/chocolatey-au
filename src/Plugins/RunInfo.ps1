@@ -1,56 +1,11 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 21-Sep-2016.
-
-<#
-.SYNOPSIS
-    Save run info to the file and exclude sensitive information.
-
-.DESCRIPTION
-    Run this plugin as the last one to save all other info produced during the run.
-    To load it for inspection use `$info = Import-CliXml update_info.xml`.
-#>
+[CmdletBinding()]
 param(
-    $Info,
-
-    #Path to XML file to save
+    [Parameter(Mandatory)]
+    [object] $Info,
     [string] $Path = 'update_info.xml',
-
-    #Match options with those words to erase
-    [string[]] $Exclude = @('password', 'apikey')
+    [string[]] $Exclude = @('password', 'api.?key', 'token', 'secret', 'credential', 'authorization')
 )
 
-function deep_clone {
-    param($DeepCopyObject)
-
-    # Use PSSerializer instead of BinaryFormatter (removed in PowerShell 7)
-    $serialized = [System.Management.Automation.PSSerializer]::Serialize($DeepCopyObject)
-    [System.Management.Automation.PSSerializer]::Deserialize($serialized)
-}
-
-# Runinfo must save its own run results directly in Info
-function result($msg) { $Info.plugin_results.RunInfo += $msg; Write-Host $msg }
-
-$Info.plugin_results.RunInfo = @()
-$format = '{0,-15}{1}'
-
-$orig_opts = $Info.Options
-$opts      = deep_clone $orig_opts
-$excluded  = ''
-foreach ($w in $Exclude) {
-    foreach ($key in $Info.Options.Keys) {
-        if ($Info.Options.$key -is [HashTable]) {
-            foreach ($subkey in $Info.Options.$key.Keys) {
-                if ($subkey -like "*$w*") {
-                    $excluded += "$key.$subkey "
-                    $opts.$key.$subkey = '*****'
-                }
-            }
-        }
-    }
-}
-
-if ($excluded) { result ($format -f 'Excluded:', $excluded) }
-result ($format -f 'File:', $Path)
-$Info.Options = $opts
-$Info | Export-CliXML $Path
-$Info.Options = $orig_opts
+$protected = Protect-AUData -Value $Info -Exclude $Exclude
+$protected | Export-Clixml -LiteralPath $Path -Depth 40 -ErrorAction Stop
+$Path

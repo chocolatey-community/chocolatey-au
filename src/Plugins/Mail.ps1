@@ -1,58 +1,42 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 12-Nov-2016.
-
+[CmdletBinding()]
 param(
-    $Info,
-    [string]   $To,
-    [string]   $From,
-    [string]   $Server,
-    [string]   $UserName,
-    [string]   $Password,
-    [int]      $Port,
+    [Parameter(Mandatory)]
+    [object] $Info,
+    [Parameter(Mandatory)]
+    [string] $To,
+    [Parameter(Mandatory)]
+    [string] $From,
+    [Parameter(Mandatory)]
+    [string] $Server,
+    [pscredential] $Credential,
+    [ValidateRange(1, 65535)]
+    [int] $Port = 587,
     [string[]] $Attachment,
-    [switch]   $EnableSsl,
-    [string]   $UserMessage,
-    # Do not send only on errors
-    [switch]   $SendAlways
+    [switch] $EnableSsl,
+    [string] $UserMessage,
+    [switch] $SendAlways
 )
 
-if (($Info.error_count.total -eq 0) -and !$SendAlways) {
-    Write-Host 'Mail not sent as there are no errors (override with SendAlways param)'
+if ($Info.error_count.total -eq 0 -and -not $SendAlways) {
+    Write-Information 'Mail not sent: no errors.'
     return
 }
-
-$errors_word = if ($Info.error_count.total -eq 1) { 'error' } else { 'errors' }
-
-# Create mail message
-
-if (!$From) { $From = "Update-AUPackages@{0}.{1}" -f $Env:UserName, $Env:ComputerName }
-
-$msg = New-Object System.Net.Mail.MailMessage $from, $To
-$msg.IsBodyHTML = $true
-
-if ($Info.error_count.total -eq 0) {
-    $msg.Subject = "AU: run was OK"
-    $msg.Body = $Info.stats | Out-String
+$message = [Net.Mail.MailMessage]::new($From, $To)
+$smtp = [Net.Mail.SmtpClient]::new($Server, $Port)
+try {
+    $message.Subject = 'AU: {0} errors during update' -f $Info.error_count.total
+    $message.Body = (@($UserMessage) + @($Info.stats) + @($Info.error_info)) -join [Environment]::NewLine
+    foreach ($file in $Attachment) {
+        $message.Attachments.Add([Net.Mail.Attachment]::new((Get-Item -LiteralPath $file -ErrorAction Stop).FullName))
+    }
+    if ($Credential) {
+        $smtp.Credentials = $Credential.GetNetworkCredential()
+    }
+    $smtp.EnableSsl = [bool] $EnableSsl
+    $smtp.Send($message)
 }
-else {
-    $context = "with errors "
-    $msg.Subject = "AU: $($info.error_count.total) $errors_word during update"
-    $msg.Body = @"
-<body><pre>
-$($Info.error_count.total) $errors_word during update.
-$UserMessage
-$($info.error_info | Out-String)
-</pre></body>
-"@
+finally {
+    $message.Dispose()
+    $smtp.Dispose()
 }
-
-$Attachment | ForEach-Object { if ($_) { $msg.Attachments.Add($_)} }
-
-# Send mail message
-$smtp = new-object Net.Mail.SmtpClient($Server)
-if ($UserName) { $smtp.Credentials = new-object System.Net.NetworkCredential($UserName, $Password) }
-if ($Port)     { $smtp.Port = $Port }
-$smtp.EnableSsl = $EnableSsl
-$smtp.Send($msg)
-
-Write-Host "Mail ${context}sent to $To"
+'Mail sent to ' + $To
