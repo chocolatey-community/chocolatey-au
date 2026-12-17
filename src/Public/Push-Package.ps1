@@ -1,34 +1,72 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 22-Oct-2016.
+function Push-Package {
+    <#
+    .SYNOPSIS
+        Pushes the newest, or all, local packages using Chocolatey.
+    .DESCRIPTION
+        Finds nupkg files in Path and pushes the most recently modified file,
+        or all files when All is specified, using choco push. Credentials are
+        selected from ApiKey, an api_key file in Path or its parent, then the
+        api_key environment variable. Chocolatey may use its own configured
+        credentials when none is supplied. Supports WhatIf.
+    .PARAMETER All
+        Push every nupkg in Path instead of only the most recently modified one.
+    .PARAMETER Path
+        Directory containing package archives. Defaults to the current directory.
+    .PARAMETER Source
+        Push endpoint. Defaults to https://push.chocolatey.org.
+    .PARAMETER ApiKey
+        API key for the push endpoint. Do not store credentials in scripts.
+    .PARAMETER Force
+        Pass --force to Chocolatey when pushing each package.
+    .INPUTS
+        None.
+    .OUTPUTS
+        System.Object. Output produced by Chocolatey.
+    .EXAMPLE
+        $parameters = @{ Path = 'C:\packages\example'; WhatIf = $true }
+        Push-Package @parameters
 
-<#
-.SYNOPSIS
-    Push latest (or all) created package(s) to the Chocolatey community repository.
-
-.DESCRIPTION
-    The function uses they API key from the file api_key in current or parent directory, environment variable
-    or cached nuget API key.
-#>
-function Push-Package() {
+        Previews pushing the newest package without publishing it.
+    .LINK
+        Test-Package
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
     param(
-        [switch] $All
+        [switch] $All,
+        [string] $Path = (Get-Location).Path,
+        [string] $Source = 'https://push.chocolatey.org',
+        [string] $ApiKey,
+        [switch] $Force
     )
-    $api_key =  if (Test-Path api_key) { Get-Content api_key }
-                elseif (Test-Path (Join-Path '..' 'api_key')) { Get-Content (Join-Path '..' 'api_key') }
-                elseif ($Env:api_key) { $Env:api_key }
 
-    $push_url =  if ($Env:au_PushUrl) { $Env:au_PushUrl }
-                 else { 'https://push.chocolatey.org' }
-                 
-    $force_push = if ($Env:au_ForcePush) { '--force' }
-                  else { $null }
-
-    $packages = Get-ChildItem *.nupkg | Sort-Object -Property CreationTime -Descending
-    if (!$All) { $packages = $packages | Select-Object -First 1 }
-    if (!$packages) { throw 'There is no nupkg file in the directory'}
-    if ($api_key) {
-        $packages | ForEach-Object { choco push $_.Name --api-key $api_key --source $push_url $force_push }
-    } else {
-        $packages | ForEach-Object { choco push $_.Name --source $push_url $force_push }
+    if (-not $ApiKey) {
+        foreach ($candidate in @((Join-Path $Path 'api_key'), (Join-Path (Split-Path $Path -Parent) 'api_key'))) {
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                $ApiKey = (Get-Content -LiteralPath $candidate -Raw -ErrorAction Stop).Trim()
+                break
+            }
+        }
+        if (-not $ApiKey) {
+            $ApiKey = $env:api_key
+        }
+    }
+    $packages = @(Get-ChildItem -LiteralPath $Path -Filter '*.nupkg' -File -ErrorAction Stop | Sort-Object LastWriteTimeUtc -Descending)
+    if (-not $All) {
+        $packages = @($packages | Select-Object -First 1)
+    }
+    if ($packages.Count -eq 0) {
+        throw "There is no nupkg file in $Path"
+    }
+    foreach ($package in $packages) {
+        $arguments = @('push', $package.FullName, '--source', $Source)
+        if ($ApiKey) {
+            $arguments += @('--api-key', $ApiKey)
+        }
+        if ($Force) {
+            $arguments += '--force'
+        }
+        if ($PSCmdlet.ShouldProcess($package.Name, "Push to $Source")) {
+            Invoke-AUNative -Command 'choco' -ArgumentList $arguments
+        }
     }
 }
