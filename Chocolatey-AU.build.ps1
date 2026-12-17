@@ -149,9 +149,9 @@ task BootstrapPSGet {
 
 # Synopsis: ensure Pester is installed
 task InstallPester BootstrapPSGet, {
-    if (-not (Get-InstalledModule Pester -MaximumVersion 4.99 -ErrorAction SilentlyContinue)) {
+    if (-not (Get-InstalledModule Pester -MinimumVersion 5.0 -ErrorAction SilentlyContinue)) {
         Write-Host "Installing Pester"
-        Install-Module Pester -MaximumVersion 4.99 -SkipPublisherCheck -Force -Scope CurrentUser -ErrorAction Stop -Verbose:$false
+        Install-Module Pester -MinimumVersion 5.0 -SkipPublisherCheck -Force -Scope CurrentUser -ErrorAction Stop -Verbose:$false
     }
 }
 
@@ -305,10 +305,9 @@ task CIBuild Build, {
 
 # Synopsis: run Pester tests
 task Test InstallPester, Build, {
-    Import-Module Pester -MaximumVersion 4.99
+    Import-Module Pester -MinimumVersion 5.0
 
-    Copy-Item -Path "$script:SourceFolder/../Tests" -Destination "$OutputDirectory/Tests" -Recurse
-    $results = Invoke-Pester (Resolve-Path "$OutputDirectory/Tests") -OutputFile "$OutputDirectory/test.results.xml" -OutputFormat NUnitXml -PassThru
+    $results = Invoke-Pester (Resolve-Path "$PSScriptRoot/tests") -OutputFile "$OutputDirectory/test.results.xml" -OutputFormat NUnitXml -PassThru
 
     assert ($results.FailedCount -eq 0) "Pester test failures found, see above or the '$OutputDirectory/test.results.xml' result file for details"
 }
