@@ -1,75 +1,33 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 10-Nov-2016.
-<#
-.SYNOPSIS
-    Upload files to Github gist platform.
-
-.DESCRIPTION
-    Plugin uploads one or more local files to the gist with the given id
-#>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Info', Justification = 'Uniform plugin invocation contract.')]
+[CmdletBinding()]
 param(
-    $Info,
-
-    # Gist id, leave empty to create a new gist
+    [Parameter(Mandatory)]
+    [object] $Info,
     [string] $Id,
-
-    # Github ApiKey, create in Github profile -> Settings -> Personal access tokens -> Generate new token
-    # Make sure token has 'gist' scope set.
     [string] $ApiKey,
-
-    # File paths to attach to gist
+    [Parameter(Mandatory)]
     [string[]] $Path,
-
-    # Gist description
-    [string] $Description = "Update-AUPackages Report #powershell #chocolatey",
-
-    # GitHub API base url, overridable for GitHub Enterprise installations
-    [string] $GitHubAPI = "https://api.github.com",
-
-    # If the Gist should be created as public or not, ignored when Id is provided
+    [string] $Description = 'Update-AUPackages Report #powershell #chocolatey',
+    [string] $GitHubAPI = 'https://api.github.com',
     [bool] $PublicGist = $true
 )
 
-# Create gist
-$gist = @{
-    description = $Description
-    public      = $PublicGist
-    files       = @{}
+$gist = @{ description = $Description; public = $PublicGist; files = @{} }
+foreach ($file in Get-ChildItem -Path $Path -File -ErrorAction Stop) {
+    $gist.files[$file.Name] = @{ content = [IO.File]::ReadAllText($file.FullName) }
 }
-
-Get-ChildItem $Path | ForEach-Object {
-    $name      = Split-Path $_ -Leaf
-    $content   = Get-Content $_ -Raw
-    $gist.files[$name] = @{content = "$content"}
+if ($gist.files.Count -eq 0) {
+    throw 'No gist files were found.'
 }
-
-# request
-
-#https://github.com/majkinetor/au/issues/142
-if ($PSVersionTable.PSVersion.major -ge 6) {
-    $AvailableTls = [enum]::GetValues('Net.SecurityProtocolType') | Where-Object { $_ -ge 'Tls' } # PowerShell 6+ does not support SSL3, so use TLS minimum
-    $AvailableTls.ForEach({[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor $_})
-} else {
-    [System.Net.ServicePointManager]::SecurityProtocol = 3072 -bor 768 -bor [System.Net.SecurityProtocolType]::Tls -bor [System.Net.SecurityProtocolType]::Ssl3
-}
-
-$params = @{
-    ContentType = 'application/json'
-    Method      = if ($Id) { "PATCH" } else { "POST" }
-    Uri         = if ($Id) { "$GitHubAPI/gists/$Id" } else { "$GitHubAPI/gists" }
-    Body        = $gist | ConvertTo-Json
-    UseBasicparsing = $true
-    Headers     = @{ 'Accept' = 'application/vnd.github.v3+json' }
-}
-
+$headers = @{ Accept = 'application/vnd.github+json' }
 if ($ApiKey) {
-    $params.Headers['Authorization'] = ('Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($ApiKey)))
+    $headers['Authorization'] = 'Bearer ' + $ApiKey
 }
-
-$Response = Invoke-WebRequest @params
-if ($Response.StatusCode -in @(200, 201, 304)) {
-    $JsonResponse = $Response.Content | ConvertFrom-Json
-    $GistURL = $JsonResponse.html_url
-    $Revision = $JsonResponse.history[0].version
-    Write-Output "$GistURL/$Revision"
+$uri = $GitHubAPI.TrimEnd('/') + '/gists'
+$method = 'Post'
+if ($Id) {
+    $uri += '/' + [uri]::EscapeDataString($Id)
+    $method = 'Patch'
 }
+$response = Invoke-AUJsonRequest -Uri $uri -Method $method -Headers $headers -Body $gist
+$response.html_url

@@ -1,45 +1,47 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 12-Nov-2016.
+function Get-AUPackages {
+    <#
+    .SYNOPSIS
+        Finds published package directories containing update.ps1.
+    .DESCRIPTION
+        Searches immediate child directories of Path for update.ps1 and returns
+        matching directories sorted by name. Directories beginning with an
+        underscore are excluded. This command does not run update scripts.
+    .PARAMETER Name
+        One or more wildcard patterns for directory names. Defaults to '*'.
+    .PARAMETER Path
+        Parent directory to search. Defaults to the current directory.
+    .INPUTS
+        None.
+    .OUTPUTS
+        System.IO.DirectoryInfo. One object for each matching package directory.
+    .EXAMPLE
+        $parameters = @{ Path = 'C:\packages'; Name = @('editor*', 'browser*') }
+        Get-AUPackages @parameters
 
-<#
-.SYNOPSIS
-    Get AU packages
+        Lists matching package directories under C:\packages.
+    .LINK
+        Invoke-AUPackageBatch
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Preserves the existing public command name.')]
+    [CmdletBinding()]
+    [OutputType([IO.DirectoryInfo])]
+    param(
+        [string[]] $Name = @('*'),
+        [string] $Path = (Get-Location).Path
+    )
 
-.DESCRIPTION
-
-    Returns list of directories that have update.ps1 script in them and package name
-    doesn't start with the '_' char (unpublished packages, not considered by Update-AUPackages
-    function).
-
-    Function looks in the directory pointed to by the global variable $au_root or, if not set, 
-    the current directory.
-
-.EXAMPLE
-    gau p*
-
-    Get all automatic packages that start with 'p' in the current directory.
-
-.EXAMPLE
-    $au_root = 'c:\packages'; lsau 'cpu-z*','p*','copyq'
-
-    Get all automatic packages  in the directory 'c:\packages' that start with 'cpu-z' or 'p' and package which name is 'copyq'.
-#>
-function Get-AUPackages( [string[]] $Name ) {
-    $root = $global:au_root
-    if (!$root) { $root = $pwd }
-
-    Get-ChildItem ([System.IO.Path]::Combine($root, '*', 'update.ps1')) | ForEach-Object {
-        $packageDir = Get-Item (Split-Path $_)
-
-        if ($Name -and $Name.Length -gt 0) {
-            $m = $Name | Where-Object { $packageDir.Name -like $_ }
-            if (!$m) { return }
+    foreach ($directory in Get-ChildItem -LiteralPath $Path -Directory -ErrorAction Stop | Sort-Object Name) {
+        if ($directory.Name.StartsWith('_')) {
+            continue
         }
-
-        if ($packageDir.Name -like '_*') { return }
-        $packageDir
+        if (-not (Test-Path -LiteralPath (Join-Path $directory.FullName 'update.ps1') -PathType Leaf)) {
+            continue
+        }
+        foreach ($pattern in $Name) {
+            if ($directory.Name -like $pattern) {
+                $directory
+                break
+            }
+        }
     }
 }
-
-Set-Alias gau  Get-AuPackages
-Set-Alias lsau Get-AuPackages

@@ -1,55 +1,49 @@
-# Author: Thomas DÃ©moulins <tdemoulins@gmail.com>
-
-<#
-.SYNOPSIS
-    Parses a semver-like object from a string in a flexible manner.
-
-.DESCRIPTION
-    This function parses a string containing a semver-like version
-    and returns an object that represents both the version (with up to 4 parts)
-    and optionally a pre-release and a build metadata.
-
-    The parsing is quite flexible:
-    - the version can be in the middle of a url or sentence
-    - first version found is returned
-    - there can be no hyphen between the version and the pre-release
-    - extra spaces are ignored
-    - optional delimiters can be provided to help parsing the string
-
-.EXAMPLE
-    Get-Version 'Last version: 1.2.3 beta 3.'
-
-    Returns 1.2.3-beta3
-
-.EXAMPLE
-    Get-Version 'https://github.com/atom/atom/releases/download/v1.24.0-beta2/AtomSetup.exe'
-
-    Return 1.24.0-beta2
-
-.EXAMPLE
-    Get-Version 'http://mirrors.kodi.tv/releases/windows/win32/kodi-17.6-Krypton-x86.exe' -Delimiter '-'
-
-    Return 17.6
-#>
 function Get-Version {
+    <#
+    .SYNOPSIS
+        Extracts a Chocolatey-compatible version from text.
+    .DESCRIPTION
+        Searches text for a version and returns its normalized string form.
+        Delimiter can narrow the candidate to text between matching delimiter
+        characters. Invalid version text causes an error.
+    .PARAMETER Version
+        Text containing a version. This parameter accepts pipeline input.
+    .PARAMETER Delimiter
+        Characters surrounding the version to extract, such as a hyphen.
+    .INPUTS
+        System.String. Text containing a version.
+    .OUTPUTS
+        System.String. The normalized version.
+    .EXAMPLE
+        $parameters = @{ Version = 'Latest release: 1.2.3 beta 4' }
+        Get-Version @parameters
+
+        Returns 1.2.3-beta4.
+    .EXAMPLE
+        $parameters = @{ Delimiter = '-' }
+        'https://example.test/app-1.2.3-win64.exe' | Get-Version @parameters
+
+        Extracts the version between hyphens from the supplied URL.
+    .LINK
+        Get-LatestVersion
+    #>
     [CmdletBinding()]
+    [OutputType([string])]
     param(
-        # Version string to parse.
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory, ValueFromPipeline)]
         [string] $Version,
-        # Optional delimiter(s) to help locate the version in the string: the version must start and end with one of these chars.
         [char[]] $Delimiter
     )
-    if ($Delimiter) {
-        $delimiters = $Delimiter -join ''
-        @('\', ']', '^', '-') | ForEach-Object { $delimiters = $delimiters.Replace($_, "\$_") }
-        $regex = $Version | Select-String -Pattern "[$delimiters](\d+\.\d+[^$delimiters]*)[$delimiters]" -AllMatches
-        foreach ($match in $regex.Matches) {
-            $reference = [ref] $null
-            if ([AUVersion]::TryParse($match.Groups[1], $reference, $false)) {
-                return $reference.Value
+
+    process {
+        $candidate = $Version
+        if ($Delimiter) {
+            $characters = [regex]::Escape(($Delimiter -join ''))
+            $match = [regex]::Match($Version, "[$characters](\d+\.\d+[^$characters]*)[$characters]")
+            if ($match.Success) {
+                $candidate = $match.Groups[1].Value
             }
         }
+        (ConvertTo-AUVersionData -Version $candidate -Loose).Text
     }
-    return [AUVersion]::Parse($Version, $false)
 }

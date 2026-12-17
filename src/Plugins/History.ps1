@@ -1,70 +1,37 @@
-# Author: Miodrag Milic <miodrag.milic@gmail.com>
-# Last Change: 09-Dec-2016.
-
-<#
-.SYNOPSIS
-    Create update history as markdown report
-
-.DESCRIPTION
-    Shows one date per line and all of the packages pushed to the Chocolatey community
-    repository during that day. First letter of the package name links to report
-    (produced by the Report plugin), the rest links to the actuall commit (produced by the Git plugin).
-#>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Info', Justification = 'Uniform plugin invocation contract.')]
+[CmdletBinding()]
 param(
-    $Info,
-
-    #Number of dates to show in the report
-    $Lines=30,
-
-    #Github user repository, used to create commit links
-    $Github_UserRepo = 'chocolatey/chocolatey-coreteampackages',
-
-    #Package Source Repository Root URL.  Use for non-github source repositories. (If specified used to create commit links instead of Github_UserRepo.)
-    $PackageSourceRootUrl,
-
-    #File path where to save the markdown report
-    $Path = "Update-History.md"
+    [Parameter(Mandatory)]
+    [object] $Info,
+    [ValidateRange(1, 100000)]
+    [int] $Lines = 30,
+    [string] $Github_UserRepo = 'chocolatey/chocolatey-coreteampackages',
+    [string] $PackageSourceRootUrl,
+    [string] $Path = 'Update-History.md'
 )
 
-if (!$PackageSourceRootUrl) {$PackageSourceRootUrl = "https://github.com/$Github_UserRepo"}
-
-Write-Host "Saving history to $Path"
-
-$res=[System.Collections.Specialized.OrderedDictionary]@{}
-$log = git --no-pager log -q --grep '^AU: ' --date iso --no-merges --all | Out-String
-$all_commits = $log | Select-String 'commit(.|\n)+?(?=\ncommit )' -AllMatches
-foreach ($commit in $all_commits.Matches.Value) {
-    $commit = $commit -split '\n'
-
-    $id       = $commit[0].Replace('commit','').Trim().Substring(0,7)
-    $date     = $commit[2].Replace('Date:','').Trim()
-    $date     = ([datetime]$date).Date.ToString("yyyy-MM-dd")
-    $report   = $commit[5].Replace('[skip ci]','').Trim()
-    [array] $packages = ($commit[4] -replace '^\s+AU:.+?(-|:) |\[skip ci\]').Trim().ToLower()
-
-    $packages_md = $packages -split ' ' | ForEach-Object {
-        $first = $_.Substring(0,1).ToUpper(); $rest  = $_.Substring(1)
-        if ($report) {
-            "[$first]($report)[$rest]($PackageSourceRootUrl/commit/$id)"
-        } else {
-            "[$_]($PackageSourceRootUrl/commit/$id)"
-        }
-    }
-
-    if (!$res.Contains($date)) { $res.$date=@() }
-    $res.$date += $packages_md
+if (-not $PackageSourceRootUrl) {
+    $PackageSourceRootUrl = 'https://github.com/' + $Github_UserRepo
 }
-
-$res = $res.Keys | Select-Object -First $Lines | ForEach-Object { $r=[System.Collections.Specialized.OrderedDictionary]@{} } { $r[$_] = $res[$_] } {$r}
-
-$history = @"
-# Update History
-
-Showing maximum $Lines dates.
-Click on the first letter of the package name to see its report and on the remaining letters to see its git commit.
-
----
-
-"@
-foreach ($kv in $res.GetEnumerator()) { $history += "`n{0} ({2}) {1}`n" -f "**$($kv.Key)**", "$($kv.Value -join ' &ndash; ')", $kv.Value.Length }
-$history | Out-File $Path
+$log = @(Invoke-AUNative -Command 'git' -ArgumentList @('--no-pager', 'log', '--grep=^AU: ', '--no-merges', '--all', '--date=short', '--format=%ad%x1f%h%x1f%s'))
+$dates = [ordered] @{}
+foreach ($line in $log) {
+    $parts = [string] $line -split [char] 31, 3
+    if ($parts.Count -ne 3) {
+        throw 'Unexpected git log format.'
+    }
+    if (-not $dates.Contains($parts[0])) {
+        if ($dates.Count -eq $Lines) {
+            break
+        }
+        $dates[$parts[0]] = @()
+    }
+    $description = $parts[2].Replace('[', '\[').Replace(']', '\]')
+    $dates[$parts[0]] += '[{0}]({1}/commit/{2})' -f $description, $PackageSourceRootUrl.TrimEnd('/'), $parts[1]
+}
+$report = @('# Update History', '')
+foreach ($date in $dates.Keys) {
+    $report += '**{0}** {1}' -f $date, ($dates[$date] -join ' | ')
+}
+Write-AUText -Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) -Text ($report -join [Environment]::NewLine)
+$Path

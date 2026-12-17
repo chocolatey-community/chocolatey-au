@@ -4,6 +4,10 @@
 
 This PowerShell module implements functions that can be used to automate [Chocolatey](https://chocolatey.org) package updates.
 
+This release uses the rewritten implementation with explicit context, callback hooks,
+PowerShell 5.1/7 support, and a maintainer-script converter. See
+[REFERENCE.md](REFERENCE.md) and [guides](guides/) for usage and migration details.
+
 To learn more about Chocolatey automatic packages, please refer to the relevant [documentation](https://docs.chocolatey.org/en-us/create/automatic-packages).
 To see Chocolatey-AU in action see [video tutorial](https://www.youtube.com/watch?v=m2XpV2LxyEI&feature=youtu.be).
 
